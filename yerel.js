@@ -40,11 +40,41 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();kur=e;ciz?.()});
 addEventListener('appinstalled',()=>{kur=null;ciz?.()});
 const dg=(a,m)=>`<button data-a="${a}" data-k="" class="save" style="width:100%;margin-top:8px">${m}</button>`;
 const kurDg=()=>kur?dg('kur','Telefona kur'):'';
+
+/* Açılış: logo -> iki düğmeli ana ekran -> okul ya da özel ders programı.
+   Ekranlar tarayıcı geçmişinde durur; telefonun geri tuşu bir önceki ekrana döner. */
+document.head.insertAdjacentHTML('beforeend',`<style>
+#acilis{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#acilis[hidden]{display:none}
+#acilis .lg{flex:1;min-height:0;width:100%;border-radius:0;padding:16px;display:grid;place-items:center;grid-template-rows:100%}
+#acilis img{width:100%;height:100%;object-fit:contain}
+#acilis .sec{width:100%;max-width:460px;display:grid;gap:12px;padding:0 20px 28px}
+#acilis .sec button{min-height:64px;border-radius:16px;background:#fff;color:#000;font-size:20px;font-weight:700}
+#acilis .sec button:active{background:#cfcfcf}
+</style>`);
+const AC=document.createElement('div');AC.id='acilis';document.body.append(AC);
+const ekran=()=>history.state?.e||'logo';
+function perde(){
+  const e=ekran(),ac=e==='logo'||e==='menu',im='<img src="logo-ekran.png" alt="_RoNiN_MC logosu">';
+  AC.hidden=!ac;
+  AC.innerHTML=!ac?'':e==='logo'?`<button class="lg" data-a="gec" data-k="" aria-label="_RoNiN_MC, devam etmek için dokun">${im}</button>`:
+    `<div class="lg">${im}</div><div class="sec"><button data-a="mod" data-k="okul">Okul ders programı</button><button data-a="mod" data-k="ozel">Özel ders programı</button></div>`;
+  for(const q of ['header','main','nav'])document.querySelector(q).inert=ac;
+  document.querySelector('meta[name=theme-color]').content=ac?'#000000':'#2340c8';
+}
+perde();
 window.yerel={
-  ilk:d=>K.some(c=>Object.keys(d[c]).length)?'':`<img src="icon-512.png" alt="_RoNiN_MC logosu" width="200" height="200" style="display:block;margin:0 auto 12px;border-radius:28px"><h2>RoNiN Math Club</h2><p class="note">Hazır programını getirmek için yedek dosyanı seç ya da aşağıdaki saatlere dokunup kendin doldur.</p>${kurDg()}${dg('yukle','Yedeği yükle')}`,
+  ilk:d=>K.some(c=>Object.keys(d[c]).length)?'':`<h2>RoNiN Math Club</h2><p class="note">Hazır programını getirmek için yedek dosyanı seç ya da aşağıdaki saatlere dokunup kendin doldur.</p>${kurDg()}${dg('yukle','Yedeği yükle')}`,
   yedek:()=>{const t=localStorage.getItem(YEDEK);return `<h2>Yedek</h2><p class="note">Kayıtların yalnız bu telefonda duruyor. ${t?'Son yedek: '+t.split('-').reverse().join('.')+'.':'Henüz yedek almadın.'}</p>${kurDg()}${paylasir()?dg('paylas','Yedeği Drive’a ya da başka yere gönder'):''}${dg('indir','Yedeği telefona indir')}${dg('yukle','Yedeği yükle')}`},
-  bagla(A,t,c){
+  bagla(A,t,c,S,kapat){
     toast=t;ciz=c;
+    const uygula=()=>{const e=ekran();if((e==='okul'||e==='ozel')&&S.mod!==e){S.mod=e;S.tab='gun'}perde()};
+    const git=e=>{history.pushState({e},'');uygula()};
+    A.gec=()=>git('menu');
+    A.mod=k=>{git(k);S.tab='gun';A.bugun()};
+    A.ev=()=>history.back();
+    addEventListener('popstate',()=>{kapat();uygula();ciz()});
+    uygula();
     const alindi=()=>{localStorage.setItem(YEDEK,gun());ciz()};
     A.kur=async()=>{const k=kur;if(!k)return;kur=null;await k.prompt();ciz()};
     A.indir=()=>{const u=URL.createObjectURL(dosya()),a=document.createElement('a');a.href=u;a.download=dosya().name;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);alindi();toast('Yedek İndirilenler klasörüne kaydediliyor.')};

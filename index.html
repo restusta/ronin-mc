@@ -5,7 +5,7 @@
 <title>_RoNiN_MC</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#2340c8">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -74,7 +74,7 @@ details ul{margin:0 0 10px;padding:0;list-style:none}
 details li button{width:100%;text-align:left;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--fill);margin-bottom:4px}
 .mon{display:flex;align-items:center}.mon h2{flex:1;margin:0}.mon button{font-size:24px;width:44px;padding:0}
 nav{flex:none;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav div{max-width:720px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
+nav div{max-width:720px;margin:auto;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
 nav button{min-height:58px;font-size:14px;color:var(--soft);border-radius:0;display:grid;place-items:center;align-content:center;gap:2px}
 nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav [aria-current=page]{color:var(--bluetx);font-weight:600}
@@ -124,7 +124,8 @@ const uz=s=>dt(s).getDate()+' '+AY[dt(s).getMonth()],aralik=o=>nk(o.saat)+' – 
 const slots=g=>g>5?HS:HI,yeniId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 const D={okul:{},seri:{},kayit:{}},hazir={};
-const S={tab:'gun',date:bugun(),ay:bugun().slice(0,7),sheet:null};
+// mod: '' iki program birlikte, 'okul' ya da 'ozel' yalnız biri (telefon sürümündeki ana ekran seçer)
+const S={mod:'',tab:'gun',date:bugun(),ay:bugun().slice(0,7),sheet:null};
 let db=null,durum='Program yükleniyor…',acik=new Set(),bekle=null,undoT=0;
 const tamam=()=>hazir.okul&&hazir.seri&&hazir.kayit;
 
@@ -191,16 +192,17 @@ function gun(){
     return (i===5?'<div class="lunch">Öğle arası 13.10 – 13.50</div>':'')+btn('sinif',g+'-'+i,`<time>${nk(a)}${b?' – '+nk(b):''}</time><strong>${c?esc(c.s):'Boş'}</strong>${h==='now'&&c?'<small>Şimdi</small>':''}`,'row '+(c?h:'empty'))}).join('');
   const oz=dersler(S.date),okulH='<h2>Okul</h2><div class="list">'+okul+'</div>';
   const ozH='<h2>Özel dersler</h2>'+(oz.map(o=>kart(o)).join('')||'<p class="note">Bu gün özel ders yok.</p>')+btn('ekle',S.date,'Özel ders ekle','add');
-  return (window.yerel?.ilk(D)||'')+(g>5&&!slots(g).some((_,i)=>D.okul[g+'-'+i])?ozH+okulH:okulH+ozH);
+  return (window.yerel?.ilk(D)||'')+(S.mod==='okul'?okulH:S.mod==='ozel'?ozH:g>5&&!slots(g).some((_,i)=>D.okul[g+'-'+i])?ozH+okulH:okulH+ozH);
 }
 function tablo(gs){
-  const p=mon(S.date),t=bugun(),oz=gs.map(g=>dersler(add(p,g-1))),sl=slots(gs[0]);
+  const p=mon(S.date),t=bugun(),oz=gs.map(g=>S.mod==='okul'?[]:dersler(add(p,g-1))),sl=S.mod==='ozel'?[]:slots(gs[0]);
   const saat=[...new Set(oz.flat().map(o=>o.saat))].sort();
+  if(S.mod&&!saat.length&&!sl.some((_,i)=>gs.some(g=>D.okul[g+'-'+i])))return '<p class="note">Ders yok.</p>';
   return `<table><thead><tr><th></th>${gs.map(g=>`<th class="${add(p,g-1)===t?'tod':''}">${gs.length>2?KG[g]:GUN[g]} ${dt(add(p,g-1)).getDate()}</th>`).join('')}</tr></thead><tbody>`+
   sl.map(([a],i)=>gs.length<3&&!gs.some(g=>D.okul[g+'-'+i])?'':`<tr><th>${nk(a)}</th>${gs.map(g=>{const c=D.okul[g+'-'+i];return `<td>${btn('sinif',g+'-'+i,c?esc(c.s):'–',c?'':'none',`aria-label="${GUN[g]} ${nk(a)} ${c?esc(c.s):'boş'}"`)}</td>`}).join('')}</tr>`).join('')+
   saat.map(s=>`<tr><th>${nk(s)}</th>${oz.map(l=>`<td>${l.filter(o=>o.saat===s).map(o=>btn('duzen',o.id+'|'+o.tarih,esc(o.ad),'g '+o.durum)).join('')}</td>`).join('')}</tr>`).join('')+'</tbody></table>';
 }
-const hafta=()=>tablo([1,2,3,4,5])+'<p class="key">Değiştirmek için derse dokun. Koyu yeşil yapıldı, kırmızı yapılmadı.</p><h2>Hafta sonu</h2>'+tablo([6,7]);
+const hafta=()=>tablo([1,2,3,4,5])+'<p class="key">Değiştirmek için derse dokun.'+(S.mod==='okul'?'':' Koyu yeşil yapıldı, kırmızı yapılmadı.')+'</p><h2>Hafta sonu</h2>'+tablo([6,7]);
 function takip(){
   const b=bekleyen(),kisi={},t=bugun();let y=0,n=0;
   for(const [id,k] of Object.entries(D.kayit))if(k.durum&&!k.gizli&&k.tarih.startsWith(S.ay)){
@@ -212,15 +214,15 @@ function takip(){
   (Object.entries(kisi).sort((a,b)=>a[1].ad.localeCompare(b[1].ad,'tr')).map(([k,q])=>`<details data-d="${esc(k)}" ${acik.has(k)?'open':''}><summary><b>${esc(q.ad)}</b><span class="gy">${q.y} yapıldı</span><span class="rd">${q.n} yapılmadı</span></summary><ul>${q.l.sort((a,b)=>a.tarih<b.tarih?-1:1).map(o=>`<li>${btn('duzen',o.id+'|'+o.tarih,`<span>${uz(o.tarih)}, ${nk(o.saat)}${o.not?' · '+esc(o.not):''}</span><span class="${o.durum==='y'?'gy':'rd'}">${o.durum==='y'?'Yapıldı':'Yapılmadı'}</span>`)}</li>`).join('')}</ul></details>`).join('')||'<p class="note">Bu ay işaretlenmiş ders yok.</p>')+
   `<h2>Haftalık özel ders düzeni</h2><div class="list">${akt.map(([id,s])=>btn('seri',id,`<time>${KG[s.gun]} ${nk(s.saat)}</time><strong>${esc(s.ad)}</strong><small>${s.sure} dk</small>`,'row')).join('')}</div>`+btn('ekle',t,'Özel ders ekle','add')+(window.yerel?.yedek()||'');
 }
-const IK={gun:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h4"/>',hafta:'<path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>',takip:'<path d="M4 6l2 2 3-4M4 16l2 2 3-4M13 7h7M13 17h7"/>'};
+const IK={gun:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h4"/>',hafta:'<path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>',ev:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',takip:'<path d="M4 6l2 2 3-4M4 16l2 2 3-4M13 7h7M13 17h7"/>'};
 let sonTab='';
 function ciz(){
   const f=document.activeElement?.closest?.('[data-a]'),fa=f&&f.dataset.a,fk=f&&f.dataset.k;
   $('head').innerHTML=basi();
   $('view').innerHTML=tamam()?({gun,hafta,takip})[S.tab]():`<p class="note">${esc(durum)}</p>`;
   const b=tamam()?bekleyen().length:0;
-  $('nav').innerHTML=[['gun','Gün'],['hafta','Hafta'],['takip','Özel dersler']].map(([k,a])=>btn('tab',k,`<svg viewBox="0 0 24 24" aria-hidden="true">${IK[k]}</svg><span>${a}${k==='takip'&&b?`<i aria-label="${b} işaretlenmemiş">${b}</i>`:''}</span>`,'',S.tab===k?'aria-current="page"':'')).join('');
-  if(sonTab!==S.tab+S.date){sonTab=S.tab+S.date;document.querySelector('main').scrollTop=0}
+  $('nav').innerHTML=[...(S.mod?[['ev','Ana ekran']]:[]),['gun','Gün'],['hafta','Hafta'],...(S.mod==='okul'?[]:[['takip',S.mod?'Takip':'Özel dersler']])].map(([k,a])=>btn(k==='ev'?'ev':'tab',k,`<svg viewBox="0 0 24 24" aria-hidden="true">${IK[k]}</svg><span>${a}${k==='takip'&&b?`<i aria-label="${b} işaretlenmemiş">${b}</i>`:''}</span>`,'',S.tab===k?'aria-current="page"':'')).join('');
+  if(sonTab!==S.mod+S.tab+S.date){sonTab=S.mod+S.tab+S.date;document.querySelector('main').scrollTop=0}
   if(fa&&!$('dlg').open)[...document.querySelectorAll('[data-a]')].find(e=>e.dataset.a===fa&&e.dataset.k===fk)?.focus({preventScroll:true});
 }
 
@@ -301,7 +303,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)
 document.addEventListener('submit',e=>{e.preventDefault();e.target.dataset.f==='sinif'?$('f-sinif').value.trim()?sinifYaz($('f-sinif').value):toast('Bir sınıf yaz ya da yukarıdan seç.'):dersYaz()});
 document.addEventListener('toggle',e=>{const k=e.target.dataset?.d;if(k)e.target.open?acik.add(k):acik.delete(k)},true);
 
-window.yerel?.bagla(A,toast,ciz); // yalnız telefona kurulan sürümde (yerel.js)
+window.yerel?.bagla(A,toast,ciz,S,kapat); // yalnız telefona kurulan sürümde (yerel.js)
 let dun=bugun(),dkk=simdi();
 const tik=()=>{if(simdi()===dkk&&bugun()===dun)return;dkk=simdi();if(bugun()!==dun){if(S.date===dun)S.date=bugun();dun=bugun()}if(!$('dlg').open)ciz()};
 setInterval(tik,10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tik()});
