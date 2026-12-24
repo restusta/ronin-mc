@@ -1,7 +1,7 @@
 // Telefona kurulan sürüm: kayıtlar yalnız bu cihazda (localStorage) durur.
 {
-const ANAHTAR='ders-programim-v1',ONCEKI=ANAHTAR+'-onceki',YEDEK=ANAHTAR+'-yedek-tarihi',K=['okul','seri','kayit'];
-const bos=()=>({okul:{},seri:{},kayit:{}});
+const ANAHTAR='ders-programim-v1',ONCEKI=ANAHTAR+'-onceki',YEDEK=ANAHTAR+'-yedek-tarihi',K=['okul','seri','kayit','borc'];
+const bos=()=>({okul:{},seri:{},kayit:{},borc:{}});
 const oku=()=>{const s=localStorage.getItem(ANAHTAR);return s?{...bos(),...JSON.parse(s)}:bos()};
 const L={};
 const haber=()=>{const v=oku();for(const c of K)L[c]?.({empty:!Object.keys(v[c]).length,metadata:{fromCache:false},docs:Object.entries(v[c]).map(([id,d])=>({id,data:()=>d}))})};
@@ -19,13 +19,14 @@ const T=/^\d{4}-\d\d-\d\d$/,S=/^\d\d:\d\d$/,ID=/^[\w.-]{1,80}$/,yazi=(x,n)=>type
 const kural={
   okul:d=>yazi(d.s,24)&&d.s!=='',
   seri:d=>yazi(d.kisi,60)&&yazi(d.ad,40)&&d.gun>=1&&d.gun<=7&&S.test(d.saat)&&sure(d.sure)&&T.test(d.bas)&&(d.bit===''||T.test(d.bit)),
-  kayit:d=>yazi(d.seri,60)&&yazi(d.kisi,60)&&yazi(d.ad,40)&&T.test(d.tarih)&&T.test(d.asil)&&S.test(d.saat)&&sure(d.sure)&&['','y','n'].includes(d.durum)&&yazi(d.not,120)
+  kayit:d=>yazi(d.seri,60)&&yazi(d.kisi,60)&&yazi(d.ad,40)&&T.test(d.tarih)&&T.test(d.asil)&&S.test(d.saat)&&sure(d.sure)&&['','y','n'].includes(d.durum)&&[undefined,'','y'].includes(d.odeme)&&yazi(d.not,120),
+  borc:d=>yazi(d.ad,40)&&Number.isInteger(d.sayi)&&d.sayi>=1&&d.sayi<=999
 };
 function coz(metin){
   const j=JSON.parse(metin);
   if(j?.uygulama!=='ders-programim'||j.surum!==1)throw 0;
   const v=bos();
-  for(const c of K)for(const [i,d] of Object.entries(j[c])){
+  for(const c of K)for(const [i,d] of Object.entries(c==='borc'?j[c]??{}:j[c])){ // eski yedeklerde borc yok
     if(!ID.test(i)||c==='okul'&&!/^[1-7]-[0-8]$/.test(i)||!kural[c](d))throw 0;
     v[c][i]=d;
   }
@@ -49,22 +50,23 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #acilis .lg{flex:1;min-height:0;width:100%;border-radius:0;padding:16px;display:grid;place-items:center;grid-template-rows:100%}
 #acilis img{width:100%;height:100%;object-fit:contain}
 #acilis .sec{width:100%;max-width:460px;display:grid;gap:12px;padding:0 20px 28px}
-#acilis .sec button{min-height:64px;border-radius:16px;background:#fff;color:#000;font-size:20px;font-weight:700}
-#acilis .sec button:active{background:#cfcfcf}
+#acilis .sec button{min-height:64px;border-radius:18px;background:#ffffff1f;border:1px solid #ffffff3d;color:#fff;font-size:18px;font-weight:500}
+#acilis .sec button:active{background:#ffffff40}
 </style>`);
 const AC=document.createElement('div');AC.id='acilis';document.body.append(AC);
 const ekran=()=>history.state?.e||'logo';
 function perde(){
-  const e=ekran(),ac=e==='logo'||e==='menu',im='<img src="logo-ekran.png" alt="_RoNiN_MC logosu">';
+  const e=ekran(),ac=e==='logo'||e==='menu',im='<img src="logo-ekran.png" alt="_RoNiN_MC, _RoNiN_ Math Club">';
   AC.hidden=!ac;
   AC.innerHTML=!ac?'':e==='logo'?`<button class="lg" data-a="gec" data-k="" aria-label="_RoNiN_MC, devam etmek için dokun">${im}</button>`:
     `<div class="lg">${im}</div><div class="sec"><button data-a="mod" data-k="okul">Okul ders programı</button><button data-a="mod" data-k="ozel">Özel ders programı</button></div>`;
   for(const q of ['header','main','nav'])document.querySelector(q).inert=ac;
-  document.querySelector('meta[name=theme-color]').content=ac?'#000000':'#2340c8';
+  document.querySelector('meta[name=theme-color]').content=ac?'#000000':getComputedStyle(document.body).backgroundColor;
 }
 perde();
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',perde);
 window.yerel={
-  ilk:d=>K.some(c=>Object.keys(d[c]).length)?'':`<h2>RoNiN Math Club</h2><p class="note">Hazır programını getirmek için yedek dosyanı seç ya da aşağıdaki saatlere dokunup kendin doldur.</p>${kurDg()}${dg('yukle','Yedeği yükle')}`,
+  ilk:d=>K.some(c=>Object.keys(d[c]).length)?'':`<h2>_RoNiN_ Math Club</h2><p class="note">Hazır programını getirmek için yedek dosyanı seç ya da aşağıdaki saatlere dokunup kendin doldur.</p>${kurDg()}${dg('yukle','Yedeği yükle')}`,
   yedek:()=>{const t=localStorage.getItem(YEDEK);return `<h2>Yedek</h2><p class="note">Kayıtların yalnız bu telefonda duruyor. ${t?'Son yedek: '+t.split('-').reverse().join('.')+'.':'Henüz yedek almadın.'}</p>${kurDg()}${paylasir()?dg('paylas','Yedeği Drive’a ya da başka yere gönder'):''}${dg('indir','Yedeği telefona indir')}${dg('yukle','Yedeği yükle')}`},
   bagla(A,t,c,S,kapat){
     toast=t;ciz=c;
