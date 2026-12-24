@@ -154,6 +154,8 @@ function dersler(t){
 }
 const bitti=o=>o.tarih<bugun()||o.tarih===bugun()&&simdi()>=dk(o.saat)+o.sure;
 const govde=({id,...k})=>k;
+// "Ad & Ad" biçimindeki kardeşlerin bir dersi, kişi sayısı kadar ders sayılır.
+const kac=o=>o.ad.split('&').filter(x=>x.trim()).length||1,top=l=>l.reduce((t,o)=>t+kac(o),0),kacYaz=o=>kac(o)>1?` · ${kac(o)} ders`:'';
 const kisiBul=ad=>{const q=x=>x.ad.toLocaleLowerCase('tr')===ad.toLocaleLowerCase('tr');return (Object.values(D.seri).find(q)||Object.values(D.kayit).find(q))?.kisi||Object.entries(D.borc).find(([,x])=>q(x))?.[0]};
 const ayKay=(a,n)=>iso(new Date(+a.slice(0,4),+a.slice(5)-1+n,1)).slice(0,7),ayAd=a=>AY[a.slice(5)-1];
 // Yapılmış ama ödenmemiş dersler; aylar bugüne göre ayrılır.
@@ -161,8 +163,8 @@ function borclar(){
   const bu=bugun().slice(0,7),on=ayKay(bu,-1),l=[];
   for(const [id,k] of Object.entries(D.kayit))if(k.durum==='y'&&k.odeme!=='y'&&!k.gizli)l.push({...k,id,ad:adi(k.kisi)||k.ad});
   l.sort((a,b)=>a.tarih<b.tarih?-1:1);
-  const say=f=>l.filter(o=>f(o.tarih.slice(0,7))).length,ilk=Object.values(D.borc).reduce((t,x)=>t+x.sayi,0);
-  return {l,bu,on,buAy:say(a=>a>=bu),onceki:say(a=>a===on),eski:say(a=>a<on),ilk,hepsi:l.length+ilk};
+  const say=f=>top(l.filter(o=>f(o.tarih.slice(0,7)))),ilk=Object.values(D.borc).reduce((t,x)=>t+x.sayi,0);
+  return {l,bu,on,buAy:say(a=>a>=bu),onceki:say(a=>a===on),eski:say(a=>a<on),ilk,hepsi:top(l)+ilk};
 }
 function ilk(){let m=bugun();for(const x of Object.values(D.seri))if(x.bas<m)m=x.bas;for(const x of Object.values(D.kayit))if(x.tarih<m)m=x.tarih;return m}
 function bekleyen(){const r=[];for(let t=ilk(),b=bugun();t<=b;t=add(t,1))for(const o of dersler(t))if(!o.durum&&bitti(o))r.push(o);return r}
@@ -188,7 +190,7 @@ function toast(m,fn){
 /* ---- görünümler ---- */
 const btn=(a,k,h,c='',x='')=>`<button data-a="${a}" data-k="${esc(k)}" class="${c}" ${x}>${h}</button>`;
 function kart(o,tarihli){
-  return `<div class="oz ${o.durum}"><div class="hd"><div><div class="nm">${esc(o.ad)}</div><div class="tm">${tarihli?uz(o.tarih)+' '+GUN[dow(o.tarih)]+', ':''}${aralik(o)}${o.tarih!==o.asil?' · '+uz(o.asil)+' yerine':o.seri?'':' · tek ders'}</div>${o.not?`<div class="tm">${esc(o.not)}</div>`:''}</div>${btn('duzen',o.id+'|'+o.tarih,'Düzenle','ed',`aria-label="${esc(o.ad)} dersini düzenle"`)}</div>
+  return `<div class="oz ${o.durum}"><div class="hd"><div><div class="nm">${esc(o.ad)}</div><div class="tm">${tarihli?uz(o.tarih)+' '+GUN[dow(o.tarih)]+', ':''}${aralik(o)}${kacYaz(o)}${o.tarih!==o.asil?' · '+uz(o.asil)+' yerine':o.seri?'':' · tek ders'}</div>${o.not?`<div class="tm">${esc(o.not)}</div>`:''}</div>${btn('duzen',o.id+'|'+o.tarih,'Düzenle','ed',`aria-label="${esc(o.ad)} dersini düzenle"`)}</div>
   <div class="mk">${btn('y',o.id+'|'+o.tarih,'Yapıldı','y',`aria-pressed="${o.durum==='y'}"`)}${btn('n',o.id+'|'+o.tarih,'Yapılmadı','n',`aria-pressed="${o.durum==='n'}"`)}</div>${o.durum!=='n'||o.odeme==='y'?`<div class="mk">${btn('o',o.id+'|'+o.tarih,'Ödendi','y',`aria-pressed="${o.odeme==='y'}"`)}${btn('om',o.id+'|'+o.tarih,'Ödenmedi','b',`aria-pressed="${o.durum==='y'&&o.odeme!=='y'}"`)}</div>`:''}${o.durum==='n'?btn('telafi',o.id+'|'+o.tarih,'Telafi dersi ekle','tel'):''}</div>`;
 }
 function ozet(){
@@ -245,13 +247,13 @@ function odemeler(){
   for(const [i,x] of Object.entries(D.borc))(k[i]??={ad:adi(i)||x.ad,l:[],ilk:0}).ilk=x.sayi;
   const sat=(a,n)=>`<li><span>${a}</span><b>${n}</b></li>`;
   return `<h2>Ödemeler</h2><div class="card"><div class="tot"><b>${q.hepsi}</b><span>ödemesi yapılmamış ders</span></div><ul class="dok">${sat(`${ayAd(q.on)} ayından kalan`,q.onceki)}${q.eski?sat('Daha eski aylardan',q.eski):''}${sat('Uygulamadan önceki dönemden',q.ilk)}${sat(`Bu ay (${ayAd(q.bu)})`,q.buAy)}</ul>`+
-  Object.entries(k).sort((a,b)=>a[1].ad.localeCompare(b[1].ad,'tr')).map(([i,x])=>`<details data-d="o:${esc(i)}" ${acik.has('o:'+i)?'open':''}><summary><b>${esc(x.ad)}</b><span class="am">${x.l.length+x.ilk} ödenmemiş</span></summary><ul>${x.ilk?`<li class="od"><span>Uygulamadan önce: ${x.ilk} ders</span>${btn('borc',i,'Düzenle')}${btn('borcode',i,'1 ders ödendi')}</li>`:''}${x.l.map(o=>`<li class="od"><span>${uz(o.tarih)}, ${nk(o.saat)}</span>${btn('o',o.id+'|'+o.tarih,'Ödendi','',`aria-label="${uz(o.tarih)} dersi ödendi"`)}</li>`).join('')}</ul></details>`).join('')+
+  Object.entries(k).sort((a,b)=>a[1].ad.localeCompare(b[1].ad,'tr')).map(([i,x])=>`<details data-d="o:${esc(i)}" ${acik.has('o:'+i)?'open':''}><summary><b>${esc(x.ad)}</b><span class="am">${top(x.l)+x.ilk} ödenmemiş</span></summary><ul>${x.ilk?`<li class="od"><span>Uygulamadan önce: ${x.ilk} ders</span>${btn('borc',i,'Düzenle')}${btn('borcode',i,'1 ders ödendi')}</li>`:''}${x.l.map(o=>`<li class="od"><span>${uz(o.tarih)}, ${nk(o.saat)}${kacYaz(o)}</span>${btn('o',o.id+'|'+o.tarih,'Ödendi','',`aria-label="${uz(o.tarih)} dersi ödendi"`)}</li>`).join('')}</ul></details>`).join('')+
   `</div>${btn('borc','','Geçmişten kalan ödenmemiş ders gir','add')}`;
 }
 function takip(){
   const b=bekleyen(),kisi={},t=bugun();let y=0,n=0;
   for(const [id,k] of Object.entries(D.kayit))if(k.durum&&!k.gizli&&k.tarih.startsWith(S.ay)){
-    const o={...k,id,ad:adi(k.kisi)||k.ad},q=kisi[k.kisi]??={ad:o.ad,y:0,n:0,l:[]};q[k.durum]++;k.durum==='y'?y++:n++;q.l.push(o)}
+    const o={...k,id,ad:adi(k.kisi)||k.ad},q=kisi[k.kisi]??={ad:o.ad,y:0,n:0,l:[]};q[k.durum]+=kac(o);k.durum==='y'?y+=kac(o):n+=kac(o);q.l.push(o)}
   const akt=Object.entries(D.seri).filter(([,s])=>{const b=s.bas>t?s.bas:t;return !s.bit||add(b,(s.gun-dow(b)+7)%7)<=s.bit}).sort((a,b)=>a[1].gun-b[1].gun||(a[1].saat<b[1].saat?-1:1));
   return (b.length?`<h2>İşaretlenmemiş dersler</h2>${b.map(o=>kart(o,1)).join('')}`:'')+
   odemeler()+`<div class="mon"><h2>${AY[S.ay.slice(5)-1]} ${S.ay.slice(0,4)}</h2>${btn('ay',-1,'‹','','aria-label="Önceki ay"')}${btn('ay',1,'›','','aria-label="Sonraki ay"')}</div>
